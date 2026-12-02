@@ -91,10 +91,8 @@ syntax region odinString start=+"""+ skip=+\\\\\|\\"+ end=+"""+ contains=odinEsc
 syntax match odinFunctionDecl "\v<\w+>(\s*::\s*(proc|asm))@="
 syntax match odinFunctionCall "\v\w+\s*(\()@="
 
-" Both @name and @(name, ...) attribute forms are valid.
-syntax match odinTagNote "@\%(\<\w\+\>\|(\)" display
-
 syntax match odinConstant "\v<[A-Z_][A-Z0-9_]*>" display
+syntax match odinCompilerConstant "\<ODIN_[A-Z0-9_]*\>" display
 syntax match odinRange "\.\." display
 syntax match odinHalfRange "\.\.<" display
 syntax match odinFullRange "\.\.=" display
@@ -115,11 +113,19 @@ syntax match odinHexFloat "\<0h[0-9A-Fa-f_]*[0-9A-Fa-f][0-9A-Fa-f_]*\%(\w\)\@!" 
 syntax match odinFloat "\%(\<[0-9][0-9_]*\.\%(\.\)\@![0-9_]*\%([eE][+-]\=[0-9_]*[0-9][0-9_]*\)\=\|\<[0-9][0-9_]*[eE][+-]\=[0-9_]*[0-9][0-9_]*\|\.[0-9][0-9_]*\%([eE][+-]\=[0-9_]*[0-9][0-9_]*\)\=\)\%(\w\)\@!" display
 syntax match odinImaginary "\%(\<[0-9][0-9_]*\%(\.\%(\.\)\@![0-9_]*\)\=\%([eE][+-]\=[0-9_]*[0-9][0-9_]*\)\=\|\.[0-9][0-9_]*\%([eE][+-]\=[0-9_]*[0-9][0-9_]*\)\=\)[ijk]\%(\w\)\@!" display
 
+" Attributes use either @name or a parenthesized, comma-separated list. Only
+" delimiters and attribute names are special; values retain their normal groups.
+syntax match odinAttribute "@\h\w*" display
+syntax match odinAttributeName "\%(\%(@(\|,\)\_s*\)\@<=\h\w*" contained display
+syntax region odinAttributeList matchgroup=odinAttribute start="@(" end=")" contains=odinAttributeName,odinString,odinRawString,odinCharacter,odinBool,odinNull,odinDataType,odinConstant,odinCompilerConstant,odinInteger,odinHex,odinDoz,odinOct,odinBin,odinHexFloat,odinFloat,odinImaginary,odinFunctionCall,odinLineComment,odinBlockComment
+
 syntax match odinAddressOf "&" display
 syntax match odinDeref "\^" display
 
 syntax match odinMacro "#\<\w\+\>" display
 syntax match odinFileTag "#+\h[\w-]*" display
+" Highlight the complete build constraint without catching #+build-project-name.
+syntax region odinBuildTag start="^\s*\zs#+build\%(\s\|$\)\@=" end="$" oneline contains=odinLineComment,odinBlockComment
 syntax match odinTemplate "$\<\w\+\>" display
 
 syntax match odinCommentNote "@\<\w\+\>" contained display
@@ -138,7 +144,7 @@ syntax match odinAsmRegister "\%(=\s*\|\[\s*\|,\s*\|#clobber\s\+\|#preserve\s\+\
 syntax match odinAsmLabel "\%(\w\)\@<!\.\h\w*:\=" contained display
 syntax cluster odinAsmLiteral contains=odinCharacter,odinInteger,odinHex,odinDoz,odinOct,odinBin,odinHexFloat,odinFloat,odinImaginary
 syntax region odinAsmRegisterGroup contained transparent start="{" end="}" contains=odinAsmRegisterGroup,odinAsmRegister,@odinAsmLiteral,odinDataType,odinMacro,odinLineComment,odinBlockComment
-syntax region odinAsmTemplate transparent start=+\%(\<asm\_s*\)\@<=(+ end=+}\@<=+ contains=odinAsmBody,odinAsmRegister,@odinAsmLiteral,odinDataType,odinStruct,odinEnum,odinUnion,odinBitField,odinBitSet,odinMatrix,odinDynamic,odinMap,odinProc,odinIn,odinNotIn,odinBool,odinNull,odinNoinit,odinConstant,odinString,odinRawString,odinMacro,odinTemplate,odinTagNote,odinFunctionCall,odinDeclaration,odinDeclAssign,odinReturnOp,odinAddressOf,odinDeref,odinLineComment,odinBlockComment
+syntax region odinAsmTemplate transparent start=+\%(\<asm\_s*\)\@<=(+ end=+}\@<=+ contains=odinAsmBody,odinAsmRegister,@odinAsmLiteral,odinDataType,odinStruct,odinEnum,odinUnion,odinBitField,odinBitSet,odinMatrix,odinDynamic,odinMap,odinProc,odinIn,odinNotIn,odinBool,odinNull,odinNoinit,odinConstant,odinCompilerConstant,odinString,odinRawString,odinMacro,odinTemplate,odinAttribute,odinAttributeList,odinFunctionCall,odinDeclaration,odinDeclAssign,odinReturnOp,odinAddressOf,odinDeref,odinLineComment,odinBlockComment
 syntax region odinAsmBody contained matchgroup=odinAsmDelimiter start=+{+ end=+}+ contains=@odinAsmLiteral,odinDataType,odinAsmInstruction,odinAsmRegister,odinAsmLabel,odinAsmRegisterGroup,odinMacro,odinLineComment,odinBlockComment
 
 " Multiline strings and asm templates need their opening context when Vim
@@ -212,8 +218,9 @@ highlight default link odinFunctionCall Function
 
 highlight default link odinMacro Macro
 highlight default link odinFileTag Macro
+highlight default link odinBuildTag PreProc
 highlight default link odinIf Conditional
-highlight default link odinWhen Conditional
+highlight default link odinWhen PreProc
 highlight default link odinElse Conditional
 highlight default link odinFor Repeat
 
@@ -229,10 +236,14 @@ highlight default link odinNoCheckin Todo
 highlight default link odinHack Todo
 
 highlight default link odinTemplate Constant
-highlight default link odinTagNote Identifier
+" Keep odinTagNote as an alias target for existing colorscheme overrides.
+highlight default link odinTagNote Special
+highlight default link odinAttribute odinTagNote
+highlight default link odinAttributeName odinAttribute
 highlight default link odinDataType Type
 highlight default link odinBool Boolean
 highlight default link odinConstant Constant
+highlight default link odinCompilerConstant Special
 highlight default link odinNull Constant
 highlight default link odinInteger Number
 highlight default link odinFloat Float
