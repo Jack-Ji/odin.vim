@@ -21,7 +21,6 @@ syntax keyword odinMatrix matrix
 
 syntax keyword odinIf if
 syntax keyword odinWhen when
-syntax keyword odinElse else
 syntax keyword odinDo do
 syntax keyword odinFor for
 syntax keyword odinSwitch switch
@@ -35,6 +34,12 @@ syntax keyword odinTypeInfoOf type_info_of
 syntax keyword odinTypeIdOf typeid_of
 syntax keyword odinTypeOf type_of
 syntax keyword odinAlignOf align_of
+
+" The else in a compile-time `else when` branch belongs to the preprocessor
+" conditional, rather than to an ordinary runtime `else` statement. Use matches
+" for both forms because Vim keywords take priority over later match rules.
+syntax match odinElse "\<else\>" display
+syntax match odinWhenElse "\<else\>\ze\s*when\>" display
 
 " Predeclared procedures from base/builtin. Keep the older type/query groups
 " above separate so existing colorscheme overrides remain compatible.
@@ -123,7 +128,10 @@ syntax match odinAddressOf "&" display
 syntax match odinDeref "\^" display
 
 syntax match odinMacro "#\<\w\+\>" display
-syntax match odinFileTag "#+\h[\w-]*" display
+" File directives apply to the whole line. Keep their arguments in the same
+" group so names such as dynamic-literals and global-context are not
+" reinterpreted as ordinary Odin keywords.
+syntax region odinFileTag start="^\s*\zs#+\h\%(\w\|-\)*" end="$" oneline contains=odinLineComment,odinBlockComment
 " Highlight the complete build constraint without catching #+build-project-name.
 syntax region odinBuildTag start="^\s*\zs#+build\%(\s\|$\)\@=" end="$" oneline contains=odinLineComment,odinBlockComment
 syntax match odinTemplate "$\<\w\+\>" display
@@ -221,6 +229,7 @@ highlight default link odinFileTag Macro
 highlight default link odinBuildTag PreProc
 highlight default link odinIf Conditional
 highlight default link odinWhen PreProc
+highlight default link odinWhenElse odinWhen
 highlight default link odinElse Conditional
 highlight default link odinFor Repeat
 
@@ -237,9 +246,10 @@ highlight default link odinHack Todo
 
 highlight default link odinTemplate Constant
 " Keep odinTagNote as an alias target for existing colorscheme overrides.
-highlight default link odinTagNote Special
+highlight default link odinTagNote Identifier
 highlight default link odinAttribute odinTagNote
 highlight default link odinAttributeName odinAttribute
+highlight default link odinAttributeList odinAttribute
 highlight default link odinDataType Type
 highlight default link odinBool Boolean
 highlight default link odinConstant Constant
