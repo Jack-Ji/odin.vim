@@ -2,6 +2,7 @@ if exists("b:current_syntax")
   finish
 endif
 
+" Keywords and built-in procedures.
 syntax keyword odinAsm asm
 syntax keyword odinContext context
 syntax keyword odinUsing using
@@ -9,7 +10,6 @@ syntax keyword odinTransmute transmute
 syntax keyword odinCast cast
 syntax keyword odinAutoCast auto_cast
 syntax keyword odinDistinct distinct
-syntax keyword odinOpaque opaque
 syntax keyword odinWhere where
 
 syntax keyword odinStruct struct
@@ -17,6 +17,7 @@ syntax keyword odinEnum enum
 syntax keyword odinUnion union
 syntax keyword odinBitField bit_field
 syntax keyword odinBitSet bit_set
+syntax keyword odinMatrix matrix
 
 syntax keyword odinIf if
 syntax keyword odinWhen when
@@ -35,173 +36,216 @@ syntax keyword odinTypeIdOf typeid_of
 syntax keyword odinTypeOf type_of
 syntax keyword odinAlignOf align_of
 
+" Predeclared procedures from base/builtin. Keep the older type/query groups
+" above separate so existing colorscheme overrides remain compatible.
+syntax keyword odinBuiltin len cap swizzle
+syntax keyword odinBuiltin offset_of_selector offset_of_member offset_of_by_string
+syntax keyword odinBuiltin complex quaternion real imag jmag kmag conj
+syntax keyword odinBuiltin expand_values expand_to_tuple compress_values
+syntax keyword odinBuiltin min max abs clamp soa_zip soa_unzip
+syntax keyword odinBuiltin unreachable raw_data
+
 syntax keyword odinOrReturn or_return
 syntax keyword odinOrElse or_else
 syntax keyword odinOrBreak or_break
 syntax keyword odinOrContinue or_continue
 
-syntax keyword odinInline inline
-syntax keyword odinNoInline no_inline
+" These annotations are only highlighted inside comments.
+syntax match odinTodo "\<TODO\>" contained
+syntax match odinNote "\<NOTE\>" contained
+syntax match odinXXX "\<XXX\>" contained
+syntax match odinFixMe "\<FIXME\>" contained
+syntax match odinNoCheckin "\<NOCHECKIN\>" contained
+syntax match odinHack "\<HACK\>" contained
 
-syntax match odinTodo "TODO"
-syntax match odinNote "NOTE"
-syntax match odinXXX "XXX"
-syntax match odinFixMe "FIXME"
-syntax match odinNoCheckin "NOCHECKIN"
-syntax match odinHack "HACK"
-
-syntax keyword odinDataType string cstring bool b8 b16 b32 b64 rune any rawptr f16 f32 f64 f16le f16be f32le f32be f64le f64be u8 u16 u32 u64 u128 u16le u32le u64le u128le u16be u32be u64be u128be uint uintptr i8 i16 i32 i64 i128 i16le i32le i64le i128le i16be i32be i64be i128be int complex complex32 complex64 complex128 quaternion quaternion64 quaternion128 quaternion256 matrix typeid
+syntax keyword odinDataType string cstring string16 cstring16 bool b8 b16 b32 b64 rune any rawptr byte
+syntax keyword odinDataType f16 f32 f64 f16le f16be f32le f32be f64le f64be
+syntax keyword odinDataType u8 u16 u32 u64 u128 u16le u32le u64le u128le u16be u32be u64be u128be
+syntax keyword odinDataType uint uintptr i8 i16 i32 i64 i128 i16le i32le i64le i128le i16be i32be i64be i128be int
+syntax keyword odinDataType complex32 complex64 complex128 quaternion64 quaternion128 quaternion256 typeid
 syntax keyword odinBool true false
 syntax keyword odinNull nil
 syntax keyword odinDynamic dynamic
 syntax keyword odinMap map
 syntax keyword odinProc proc
 syntax keyword odinIn in
-syntax keyword odinNotIn notin
 syntax keyword odinNotIn not_in
 syntax keyword odinImport import
-syntax keyword odinExport export
 syntax keyword odinForeign foreign
-syntax keyword odinConst const
-syntax match odinNoinit "---"
+syntax match odinNoinit "---" display
 syntax keyword odinPackage package
 
 syntax keyword odinReturn return
 syntax keyword odinDefer defer
 
+" Strings and runes. Ordinary quoted literals cannot span lines; raw and
+" triple-quoted literals can. Define triple-quoted forms last so that they take
+" priority over the ordinary form at the same starting delimiter.
+syntax match odinEscape display contained /\\\%([abefnrtv\\'"]\|[0-7]\{3}\|x[0-9A-Fa-f]\{2}\|u[0-9A-Fa-f]\{4}\|U[0-9A-Fa-f]\{8}\)/
 syntax region odinRawString start=+`+ end=+`+
-syntax region odinCharacter start=+'+ skip=+\\\\\|\\'+ end=+'+
-syntax region odinString start=+"+ skip=+\\\\\|\\'+ end=+"+ contains=odinEscape
-syntax match odinEscape display contained /\\\([nrt\\'"]\|x\x\{2}\)/
+syntax region odinRawString start=+```+ end=+```+
+syntax region odinCharacter start=+'+ skip=+\\\\\|\\'+ end=+'+ contains=odinEscape oneline
+syntax region odinString start=+"+ skip=+\\\\\|\\"+ end=+"+ contains=odinEscape oneline
+syntax region odinString start=+"""+ skip=+\\\\\|\\"+ end=+"""+ contains=odinEscape
 
-syntax match odinFunctionDecl "\v<\w*>(\s*::\s*proc)@="
+syntax match odinFunctionDecl "\v<\w+>(\s*::\s*(proc|asm))@="
 syntax match odinFunctionCall "\v\w+\s*(\()@="
 
-syntax match odinTagNote "@\<\w\+\>" display
+" Both @name and @(name, ...) attribute forms are valid.
+syntax match odinTagNote "@\%(\<\w\+\>\|(\)" display
 
-syntax match odinConstant "\v<[A-Z0-9,_]+>" display
+syntax match odinConstant "\v<[A-Z_][A-Z0-9_]*>" display
 syntax match odinRange "\.\." display
-syntax match odinHalfRange "\.\.\<" display
+syntax match odinHalfRange "\.\.<" display
+syntax match odinFullRange "\.\.=" display
 syntax match odinTernaryQMark "?" display
 syntax match odinDeclaration "\:\:\?" display
 syntax match odinDeclAssign ":=" display
 syntax match odinReturnOp "->" display
 
-syntax match odinInteger "\-\?\<\d\+\>" display
-syntax match odinFloat "\-\?\<[0-9][0-9_]*\%(\.[0-9][0-9_]*\)\%([eE][+-]\=[0-9_]\+\)\=" display
-syntax match odinHex "\<0[xX][0-9A-Fa-f]\+\>" display
-syntax match odinDoz "\<0[zZ][0-9a-bA-B]\+\>" display
-syntax match odinOct "\<0[oO][0-7]\+\>" display
-syntax match odinBin "\<0[bB][01]\+\>" display
+" Decimal integers and floats, base-prefixed integers, IEEE-754 bit patterns,
+" and imaginary literals. A dot is not consumed when it begins .., ..=, or ..<.
+syntax match odinInteger "\<[0-9][0-9_]*\%(\w\)\@!" display
+syntax match odinInteger "\<0d[0-9_]*[0-9][0-9_]*\%(\w\)\@!" display
+syntax match odinHex "\<0x[0-9A-Fa-f_]*[0-9A-Fa-f][0-9A-Fa-f_]*\%(\w\)\@!" display
+syntax match odinDoz "\<0z[0-9A-Ba-b_]*[0-9A-Ba-b][0-9A-Ba-b_]*\%(\w\)\@!" display
+syntax match odinOct "\<0o[0-7_]*[0-7][0-7_]*\%(\w\)\@!" display
+syntax match odinBin "\<0b[01_]*[01][01_]*\%(\w\)\@!" display
+syntax match odinHexFloat "\<0h[0-9A-Fa-f_]*[0-9A-Fa-f][0-9A-Fa-f_]*\%(\w\)\@!" display
+syntax match odinFloat "\%(\<[0-9][0-9_]*\.\%(\.\)\@![0-9_]*\%([eE][+-]\=[0-9_]*[0-9][0-9_]*\)\=\|\<[0-9][0-9_]*[eE][+-]\=[0-9_]*[0-9][0-9_]*\|\.[0-9][0-9_]*\%([eE][+-]\=[0-9_]*[0-9][0-9_]*\)\=\)\%(\w\)\@!" display
+syntax match odinImaginary "\%(\<[0-9][0-9_]*\%(\.\%(\.\)\@![0-9_]*\)\=\%([eE][+-]\=[0-9_]*[0-9][0-9_]*\)\=\|\.[0-9][0-9_]*\%([eE][+-]\=[0-9_]*[0-9][0-9_]*\)\=\)[ijk]\%(\w\)\@!" display
 
 syntax match odinAddressOf "&" display
 syntax match odinDeref "\^" display
 
 syntax match odinMacro "#\<\w\+\>" display
-
-syntax match odinTemplate "$\<\w\+\>"
+syntax match odinFileTag "#+\h[\w-]*" display
+syntax match odinTemplate "$\<\w\+\>" display
 
 syntax match odinCommentNote "@\<\w\+\>" contained display
-syntax region odinLineComment start=/\/\// end=/$/  contains=odinCommentNote, odinTodo, odinNote, odinXXX, odinFixMe, odinNoCheckin, odinHack
-syntax region odinBlockComment start=/\v\/\*/ end=/\v\*\// contains=odinBlockComment, odinCommentNote, odinTodo, odinNote, odinXXX, odinFixMe, odinNoCheckin, odinHack
+syntax region odinLineComment start=+\%(//\|#!\)+ end=+$+ contains=odinCommentNote,odinTodo,odinNote,odinXXX,odinFixMe,odinNoCheckin,odinHack,@Spell
+syntax region odinBlockComment start=/\/\*/ end=/\*\// contains=odinBlockComment,odinCommentNote,odinTodo,odinNote,odinXXX,odinFixMe,odinNoCheckin,odinHack,@Spell
 
-highlight link odinAsm Keyword
-highlight link odinContext Keyword
-highlight link odinUsing Keyword
-highlight link odinTransmute Keyword
-highlight link odinCast Keyword
-highlight link odinAutoCast Keyword
-highlight link odinDistinct Keyword
-highlight link odinOpaque Keyword
-highlight link odinReturn Keyword
-highlight link odinSwitch Keyword
-highlight link odinCase Keyword
-highlight link odinProc Keyword
-highlight link odinIn Keyword
-highlight link odinNotIn Keyword
-highlight link odinContinue Keyword
-highlight link odinBreak Keyword
-highlight link odinFallthrough Keyword
-highlight link odinSizeOf Keyword
-highlight link odinOffsetOf Keyword
-highlight link odinTypeOf Keyword
-highlight link odinTypeInfoOf Keyword
-highlight link odinTypeIdOf Keyword
-highlight link odinAlignOf Keyword
-highlight link odinPackage Keyword
-highlight link odinOrReturn Keyword
-highlight link odinOrElse Keyword
-highlight link odinOrBreak Keyword
-highlight link odinOrContinue Keyword
-highlight link odinWhere Keyword
+" Inline assembly templates (amd64, arm64, and riscv64). The instruction list
+" is deliberately open-ended: the first identifier on an instruction line, or
+" after a semicolon, is a mnemonic. This also handles keyword mnemonics such as
+" `in` and newly added instructions without maintaining an architecture list.
+syntax match odinAsmInstruction "^\s*\zs\h\w*" contained display
+syntax match odinAsmInstruction "\%([;{]\s*\)\@<=\h\w*" contained display
+syntax match odinAsmInstruction "\%(\.\h\w*:\s*\)\@<=\h\w*" contained display
+syntax match odinAsmRegister "%\h\w*\%(\.\h\w*\)\=" contained display
+syntax match odinAsmRegister "\%(=\s*\|\[\s*\|,\s*\|#clobber\s\+\|#preserve\s\+\)\@<=%\h\w*\%(\.\h\w*\)\=" display
+syntax match odinAsmLabel "\%(\w\)\@<!\.\h\w*:\=" contained display
+syntax cluster odinAsmLiteral contains=odinCharacter,odinInteger,odinHex,odinDoz,odinOct,odinBin,odinHexFloat,odinFloat,odinImaginary
+syntax region odinAsmRegisterGroup contained transparent start="{" end="}" contains=odinAsmRegisterGroup,odinAsmRegister,@odinAsmLiteral,odinDataType,odinMacro,odinLineComment,odinBlockComment
+syntax region odinAsmTemplate transparent start=+\%(\<asm\_s*\)\@<=(+ end=+}\@<=+ contains=odinAsmBody,odinAsmRegister,@odinAsmLiteral,odinDataType,odinStruct,odinEnum,odinUnion,odinBitField,odinBitSet,odinMatrix,odinDynamic,odinMap,odinProc,odinIn,odinNotIn,odinBool,odinNull,odinNoinit,odinConstant,odinString,odinRawString,odinMacro,odinTemplate,odinTagNote,odinFunctionCall,odinDeclaration,odinDeclAssign,odinReturnOp,odinAddressOf,odinDeref,odinLineComment,odinBlockComment
+syntax region odinAsmBody contained matchgroup=odinAsmDelimiter start=+{+ end=+}+ contains=@odinAsmLiteral,odinDataType,odinAsmInstruction,odinAsmRegister,odinAsmLabel,odinAsmRegisterGroup,odinMacro,odinLineComment,odinBlockComment
 
-highlight link odinInline Keyword
-highlight link odinNoInline Keyword
+" Multiline strings and asm templates need their opening context when Vim
+" repaints after scrolling.
+syntax sync fromstart
 
-highlight link odinImport Keyword
-highlight link odinExport Keyword
-highlight link odinForeign Keyword
-highlight link odinNoinit Keyword
-highlight link odinDo Keyword
-highlight link odinDefer Keyword
+highlight default link odinAsm Keyword
+highlight default link odinContext Keyword
+highlight default link odinUsing Keyword
+highlight default link odinTransmute Keyword
+highlight default link odinCast Keyword
+highlight default link odinAutoCast Keyword
+highlight default link odinDistinct Keyword
+highlight default link odinReturn Keyword
+highlight default link odinSwitch Keyword
+highlight default link odinCase Keyword
+highlight default link odinProc Keyword
+highlight default link odinIn Keyword
+highlight default link odinNotIn Keyword
+highlight default link odinContinue Keyword
+highlight default link odinBreak Keyword
+highlight default link odinFallthrough Keyword
+highlight default link odinSizeOf Keyword
+highlight default link odinOffsetOf Keyword
+highlight default link odinTypeOf Keyword
+highlight default link odinTypeInfoOf Keyword
+highlight default link odinTypeIdOf Keyword
+highlight default link odinAlignOf Keyword
+highlight default link odinBuiltin Keyword
+highlight default link odinPackage Keyword
+highlight default link odinOrReturn Keyword
+highlight default link odinOrElse Keyword
+highlight default link odinOrBreak Keyword
+highlight default link odinOrContinue Keyword
+highlight default link odinWhere Keyword
 
-highlight link odinDynamic Operator
-highlight link odinMap Operator
-highlight link odinRange Operator
-highlight link odinHalfRange Operator
-highlight link odinAssign Operator
-highlight link odinAddressOf Operator
-highlight link odinDeref Operator
+highlight default link odinImport Keyword
+highlight default link odinForeign Keyword
+highlight default link odinNoinit Constant
+highlight default link odinDo Keyword
+highlight default link odinDefer Keyword
 
-highlight link odinDeclaration Operator
-highlight link odinDeclAssign Operator
-highlight link odinAssign Operator
-highlight link odinTernaryQMark Operator
-highlight link odinReturnOp Operator
+highlight default link odinDynamic Operator
+highlight default link odinMap Operator
+highlight default link odinRange Operator
+highlight default link odinHalfRange Operator
+highlight default link odinFullRange Operator
+highlight default link odinAddressOf Operator
+highlight default link odinDeref Operator
 
-highlight link odinString String
-highlight link odinRawString String
-highlight link odinCharacter String
+highlight default link odinDeclaration Operator
+highlight default link odinDeclAssign Operator
+highlight default link odinTernaryQMark Operator
+highlight default link odinReturnOp Operator
 
-highlight link odinStruct Structure
-highlight link odinEnum Structure
-highlight link odinUnion Structure
-highlight link odinBitField Structure
-highlight link odinBitSet Structure
+highlight default link odinString String
+highlight default link odinRawString String
+highlight default link odinCharacter Character
+highlight default link odinEscape Special
+
+highlight default link odinStruct Structure
+highlight default link odinEnum Structure
+highlight default link odinUnion Structure
+highlight default link odinBitField Structure
+highlight default link odinBitSet Structure
+highlight default link odinMatrix Structure
 
 " :FunctionHighlighting
-highlight link odinFunctionDecl Function
-highlight link odinFunctionCall Function
+highlight default link odinFunctionDecl Function
+highlight default link odinFunctionCall Function
 
-highlight link odinMacro Macro
-highlight link odinIf Conditional
-highlight link odinWhen Conditional
-highlight link odinElse Conditional
-highlight link odinFor Repeat
+highlight default link odinMacro Macro
+highlight default link odinFileTag Macro
+highlight default link odinIf Conditional
+highlight default link odinWhen Conditional
+highlight default link odinElse Conditional
+highlight default link odinFor Repeat
 
-highlight link odinLineComment Comment
-highlight link odinBlockComment Comment
-highlight link odinCommentNote Todo
+highlight default link odinLineComment Comment
+highlight default link odinBlockComment Comment
+highlight default link odinCommentNote Todo
 
-highlight link odinTodo Todo
-highlight link odinNote Todo
-highlight link odinXXX Todo
-highlight link odinFixMe Todo
-highlight link odinNoCheckin Todo
-highlight link odinHack Todo
+highlight default link odinTodo Todo
+highlight default link odinNote Todo
+highlight default link odinXXX Todo
+highlight default link odinFixMe Todo
+highlight default link odinNoCheckin Todo
+highlight default link odinHack Todo
 
-highlight link odinTemplate Constant
+highlight default link odinTemplate Constant
+highlight default link odinTagNote Identifier
+highlight default link odinDataType Type
+highlight default link odinBool Boolean
+highlight default link odinConstant Constant
+highlight default link odinNull Constant
+highlight default link odinInteger Number
+highlight default link odinFloat Float
+highlight default link odinHexFloat Float
+highlight default link odinImaginary Number
+highlight default link odinHex Number
+highlight default link odinOct Number
+highlight default link odinBin Number
+highlight default link odinDoz Number
 
-highlight link odinTagNote Identifier
-highlight link odinDataType Type
-highlight link odinBool Boolean
-highlight link odinConstant Constant
-highlight link odinNull Type
-highlight link odinInteger Number
-highlight link odinFloat Float
-highlight link odinHex Number
-highlight link odinOct Number
-highlight link odinBin Number
-highlight link odinDoz Number
+highlight default link odinAsmInstruction Keyword
+highlight default link odinAsmRegister Identifier
+highlight default link odinAsmLabel Label
+highlight default link odinAsmDelimiter Operator
 
 let b:current_syntax = "odin"
