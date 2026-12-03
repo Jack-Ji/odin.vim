@@ -13,6 +13,11 @@ If using [Pathogen](https://github.com/tpope/vim-pathogen), clone it into the `b
 Note that the package directory is located in `%USERPROFILE%\vimfiles` on Windows,
 and `~/.vim` on Unix.
 
+## Formatting
+
+Odin buffers are automatically formatted with `odinfmt -stdin` before each save.
+If `odinfmt` is not executable or formatting fails, the buffer is saved unchanged.
+
 ## Optional features
 
 Not everyone wants certain features, like function call highlighting.
