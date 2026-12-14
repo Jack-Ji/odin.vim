@@ -15,8 +15,9 @@ and `~/.vim` on Unix.
 
 ## Formatting
 
-Odin buffers are automatically formatted with `odinfmt -stdin` before each save.
-If `odinfmt` is not executable or formatting fails, the buffer is saved unchanged.
+Odin buffers are not formatted automatically on save.
+Run `:OdinFmt` to format the current Odin buffer with `odinfmt -stdin`.
+If `odinfmt` is not executable or formatting fails, an error message is shown and the buffer is left unchanged.
 
 ## Optional features
 
