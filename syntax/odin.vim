@@ -29,12 +29,6 @@ syntax keyword odinContinue continue
 syntax keyword odinBreak break
 syntax keyword odinFallthrough fallthrough
 
-" The else in a compile-time `else when` branch belongs to the preprocessor
-" conditional, rather than to an ordinary runtime `else` statement. Use matches
-" for both forms because Vim keywords take priority over later match rules.
-syntax match odinElse "\<else\>" display
-syntax match odinWhenElse "\<else\>\ze\s*when\>" display
-
 syntax keyword odinOrReturn or_return
 syntax keyword odinOrElse or_else
 syntax keyword odinOrBreak or_break
@@ -60,13 +54,30 @@ syntax keyword odinMap map
 syntax keyword odinProc proc
 syntax keyword odinIn in
 syntax keyword odinNotIn not_in
-syntax keyword odinImport import
-syntax keyword odinForeign foreign
+syntax keyword odinImport import nextgroup=odinPackageName skipwhite
+syntax keyword odinForeign foreign nextgroup=odinImport,odinPackageName skipwhite
 syntax match odinNoinit "---" display
-syntax keyword odinPackage package
+syntax keyword odinPackage package nextgroup=odinPackageName skipwhite
 
 syntax keyword odinReturn return
 syntax keyword odinDefer defer
+
+" Fallback for ordinary variable, parameter, and field identifiers. Defined
+" before all other match rules so keywords, types, functions, constants, and
+" package references take priority.
+syntax match odinVariable "\<\h\w*\>" display
+
+" The else in a compile-time `else when` branch belongs to the preprocessor
+" conditional, rather than to an ordinary runtime `else` statement. Use matches
+" for both forms because Vim keywords take priority over later match rules.
+syntax match odinElse "\<else\>" display
+syntax match odinWhenElse "\<else\>\ze\s*when\>" display
+
+" Package declaration names, import/foreign aliases, and dot-qualified package
+" member types (chained via nextgroup from odinPackageRef).
+syntax match odinPackageName "\<\%(import\>\|_\>\)\@!\h\w*\>" contained display
+syntax match odinPackageDot "\." contained nextgroup=odinPackageType skipwhite display
+syntax match odinPackageType "\<\u\w*\l\w*\>\ze\%(\s*(\)\@!" contained display
 
 " Strings and runes. Ordinary quoted literals cannot span lines; raw and
 " triple-quoted literals can. Define triple-quoted forms last so that they take
@@ -78,8 +89,25 @@ syntax region odinCharacter start=+'+ skip=+\\\\\|\\'+ end=+'+ contains=odinEsca
 syntax region odinString start=+"+ skip=+\\\\\|\\"+ end=+"+ contains=odinEscape oneline
 syntax region odinString start=+"""+ skip=+\\\\\|\\"+ end=+"""+ contains=odinEscape
 
-syntax match odinFunctionDecl "\v<\w+>(\s*::\s*(proc|asm))@="
-syntax match odinFunctionCall "\v\w+\s*(\()@="
+syntax match odinConstant "\v<[A-Z_][A-Z0-9_]*>" display
+syntax match odinCompilerConstant "\<ODIN_[A-Z0-9_]*\>" display
+
+" User-defined types (structs, enums, unions, bit_fields, bit_sets, matrices,
+" distinct types, and type aliases):
+" 1. Ada_Case / PascalCase identifiers not preceded by `.` or `->` and not
+"    followed by `(` (package-qualified types are handled via odinPackageType).
+" 2. Compound / struct literal constructors immediately followed by `{`.
+" 3. Lowercase type names directly following pointer/slice/dynamic prefixes.
+" 4. Explicit type declarations (`Name :: struct/enum/union/...`).
+syntax match odinTypeName "\%(\%(\_^\|[^.]\)\.\s*\|->\)\@<!\<\u\w*\l\w*\>\ze\%(\s*(\)\@!" display
+syntax match odinTypeName "\<\%(else\>\)\@!\h\w*\>\ze{" display
+syntax match odinTypeName "\%(\%(\w\|)\|\]\)\@<!\^\|\[\^\=\]\|\[dynamic\]\)\@<=\<\h\w*\>\ze\%(\s*[.(]\)\@!" display
+syntax match odinTypeDecl "\<\h\w*\>\ze\s*::\s*\%(\%(struct\|enum\|union\|bit_field\|bit_set\|matrix\|distinct\|#type\)\>\|map\s*\[\|\^\)" display
+
+" Procedure declarations (including #force_inline/#force_no_inline, excluding
+" #type procedure type aliases) and procedure calls.
+syntax match odinFunctionDecl "\<\h\w*\>\ze\s*::\s*\%(#\%(type\>\)\@!\h\w*\s\+\)*\%(proc\|asm\)\>" display
+syntax match odinFunctionCall "\<\h\w*\>\ze\s*(" display
 
 " Predeclared procedures from base/builtin. Define them as matches after
 " odinFunctionCall so direct calls win over odinFunctionCall, while selector
@@ -94,9 +122,6 @@ syntax match odinTypeOf "\<\%(\%(\%(\_^\|[^.]\)\.\|->\)\s*\)\@<!type_of\>\ze\s*(
 syntax match odinAlignOf "\<\%(\%(\%(\_^\|[^.]\)\.\|->\)\s*\)\@<!align_of\>\ze\s*(" display
 syntax match odinBuiltin "\<\%(\%(\%(\_^\|[^.]\)\.\|->\)\s*\)\@<!\%(len\|cap\|swizzle\|offset_of_selector\|offset_of_member\|offset_of_by_string\|complex\|quaternion\|real\|imag\|jmag\|kmag\|conj\|expand_values\|expand_to_tuple\|compress_values\|min\|max\|abs\|clamp\|soa_zip\|soa_unzip\|unreachable\|raw_data\)\>\ze\s*(" display
 syntax cluster odinBuiltinProc contains=odinSizeOf,odinOffsetOf,odinTypeInfoOf,odinTypeIdOf,odinTypeOf,odinAlignOf,odinBuiltin
-
-syntax match odinConstant "\v<[A-Z_][A-Z0-9_]*>" display
-syntax match odinCompilerConstant "\<ODIN_[A-Z0-9_]*\>" display
 syntax match odinRange "\.\." display
 syntax match odinHalfRange "\.\.<" display
 syntax match odinFullRange "\.\.=" display
@@ -121,7 +146,7 @@ syntax match odinImaginary "\%(\<[0-9][0-9_]*\%(\.\%(\.\)\@![0-9_]*\)\=\%([eE][+
 " delimiters and attribute names are special; values retain their normal groups.
 syntax match odinAttribute "@\h\w*" display
 syntax match odinAttributeName "\%(\%(@(\|,\)\_s*\)\@<=\h\w*" contained display
-syntax region odinAttributeList matchgroup=odinAttribute start="@(" end=")" contains=odinAttributeName,odinString,odinRawString,odinCharacter,odinBool,odinNull,odinDataType,odinConstant,odinCompilerConstant,odinInteger,odinHex,odinDoz,odinOct,odinBin,odinHexFloat,odinFloat,odinImaginary,odinFunctionCall,@odinBuiltinProc,odinLineComment,odinBlockComment
+syntax region odinAttributeList matchgroup=odinAttribute start="@(" end=")" contains=odinAttributeName,odinString,odinRawString,odinCharacter,odinBool,odinNull,odinDataType,odinPackageRef,odinTypeName,odinDeclaredType,odinConstant,odinCompilerConstant,odinInteger,odinHex,odinDoz,odinOct,odinBin,odinHexFloat,odinFloat,odinImaginary,odinFunctionCall,@odinBuiltinProc,odinLineComment,odinBlockComment
 
 syntax match odinAddressOf "&" display
 syntax match odinDeref "\^" display
@@ -151,7 +176,7 @@ syntax match odinAsmRegister "\%(=\s*\|\[\s*\|,\s*\|#clobber\s\+\|#preserve\s\+\
 syntax match odinAsmLabel "\%(\w\)\@<!\.\h\w*:\=" contained display
 syntax cluster odinAsmLiteral contains=odinCharacter,odinInteger,odinHex,odinDoz,odinOct,odinBin,odinHexFloat,odinFloat,odinImaginary
 syntax region odinAsmRegisterGroup contained transparent start="{" end="}" contains=odinAsmRegisterGroup,odinAsmRegister,@odinAsmLiteral,odinDataType,odinMacro,odinLineComment,odinBlockComment
-syntax region odinAsmTemplate transparent start=+\%(\<asm\_s*\)\@<=(+ end=+}\@<=+ contains=odinAsmBody,odinAsmRegister,@odinAsmLiteral,odinDataType,odinStruct,odinEnum,odinUnion,odinBitField,odinBitSet,odinMatrix,odinDynamic,odinMap,odinProc,odinIn,odinNotIn,odinBool,odinNull,odinNoinit,odinConstant,odinCompilerConstant,odinString,odinRawString,odinMacro,odinTemplate,odinAttribute,odinAttributeList,odinFunctionCall,@odinBuiltinProc,odinDeclaration,odinDeclAssign,odinReturnOp,odinAddressOf,odinDeref,odinLineComment,odinBlockComment
+syntax region odinAsmTemplate transparent start=+\%(\<asm\_s*\)\@<=(+ end=+}\@<=+ contains=odinAsmBody,odinAsmRegister,@odinAsmLiteral,odinDataType,odinStruct,odinEnum,odinUnion,odinBitField,odinBitSet,odinMatrix,odinDynamic,odinMap,odinProc,odinIn,odinNotIn,odinBool,odinNull,odinNoinit,odinVariable,odinPackageRef,odinTypeName,odinDeclaredType,odinConstant,odinCompilerConstant,odinString,odinRawString,odinMacro,odinTemplate,odinAttribute,odinAttributeList,odinFunctionCall,@odinBuiltinProc,odinDeclaration,odinDeclAssign,odinReturnOp,odinAddressOf,odinDeref,odinLineComment,odinBlockComment
 syntax region odinAsmBody contained matchgroup=odinAsmDelimiter start=+{+ end=+}+ contains=@odinAsmLiteral,odinDataType,odinAsmInstruction,odinAsmRegister,odinAsmLabel,odinAsmRegisterGroup,odinMacro,odinLineComment,odinBlockComment
 
 " Multiline strings and asm templates need their opening context when Vim
@@ -219,6 +244,19 @@ highlight default link odinBitField Structure
 highlight default link odinBitSet Structure
 highlight default link odinMatrix Structure
 
+highlight default link odinPackageName Include
+highlight default link odinPackageRef odinPackageName
+highlight default link odinPackageType odinTypeName
+highlight default link odinTypeDecl odinTypeName
+highlight default link odinDeclaredType odinTypeName
+highlight default link odinTypeName Type
+
+" odinVariable (and odinPackageDot) is intentionally left unlinked so variables
+" render in the default foreground without copying Normal's background over
+" CursorLine/Visual, and stay distinct from Function even in colorschemes
+" where Function links to Identifier. Users/colorschemes may still link
+" odinVariable (for example to Identifier) to customize it.
+
 " :FunctionHighlighting
 highlight default link odinFunctionDecl Function
 highlight default link odinFunctionCall Function
@@ -269,3 +307,80 @@ highlight default link odinAsmLabel Label
 highlight default link odinAsmDelimiter Operator
 
 let b:current_syntax = "odin"
+
+function! s:ExtractImportedPackages(lines) abort
+  let l:seen = {}
+  let l:pat = '^\s*\%(@\%(([^)]*)\|\h\w*\)\s*\)*\%(using\s\+\)\=import\s\+\%(\(\h\w*\)\s\+\)\=\%("\([^"]*\)"\|`\([^`]*\)`\)'
+  for l:line in a:lines
+    if l:line !~# '\<import\>'
+      continue
+    endif
+    let l:m = matchlist(l:line, l:pat)
+    if empty(l:m)
+      continue
+    endif
+    if !empty(l:m[1])
+      let l:name = l:m[1]
+    else
+      let l:path = !empty(l:m[2]) ? l:m[2] : l:m[3]
+      let l:path = substitute(l:path, '/\+$', '', '')
+      let l:name = matchstr(l:path, '[^:/]\+$')
+    endif
+    if !empty(l:name) && l:name !=# '_' && l:name =~# '^\h\w*$'
+      let l:seen[l:name] = 1
+    endif
+  endfor
+  return sort(keys(l:seen))
+endfunction
+
+function! s:ExtractDeclaredTypes(lines) abort
+  let l:seen = {}
+  let l:pat = '^\s*\%(@\%(([^)]*)\|\h\w*\)\s*\)*\(\h\w*\)\s*::\s*\%(\%(struct\|enum\|union\|bit_field\|bit_set\|matrix\|distinct\|#type\)\>\|map\s*\[\|\^\)'
+  for l:line in a:lines
+    if stridx(l:line, '::') < 0
+      continue
+    endif
+    let l:m = matchlist(l:line, l:pat)
+    if empty(l:m)
+      continue
+    endif
+    let l:name = l:m[1]
+    if !empty(l:name) && l:name !=# '_'
+      let l:seen[l:name] = 1
+    endif
+  endfor
+  return sort(keys(l:seen))
+endfunction
+
+function! s:RefreshBufferSyntax(force) abort
+  if get(b:, 'current_syntax', '') !=# 'odin'
+    return
+  endif
+
+  let l:lines = getline(1, '$')
+
+  let l:types = s:ExtractDeclaredTypes(l:lines)
+  if a:force || l:types !=# get(b:, 'odin_declared_types', [])
+    silent! syntax clear odinDeclaredType
+    let b:odin_declared_types = l:types
+    if !empty(l:types)
+      execute 'syntax match odinDeclaredType "\%(\%(\_^\|[^.]\)\.\s*\|->\)\@<!\<\%(' . join(l:types, '\|') . '\)\>\ze\%(\s*:[:=]\)\@!" display'
+    endif
+  endif
+
+  let l:packages = s:ExtractImportedPackages(l:lines)
+  if a:force || l:packages !=# get(b:, 'odin_imported_packages', [])
+    silent! syntax clear odinPackageRef
+    let b:odin_imported_packages = l:packages
+    if !empty(l:packages)
+      execute 'syntax match odinPackageRef "\%(\%(\_^\|[^.]\)\.\s*\|->\)\@<!\<\%(' . join(l:packages, '\|') . '\)\>\ze\s*\.\%(\.\)\@!" nextgroup=odinPackageDot skipwhite display'
+    endif
+  endif
+endfunction
+
+augroup odin_syntax_buffer
+  autocmd! * <buffer>
+  autocmd TextChanged,InsertLeave,BufWritePost <buffer> call s:RefreshBufferSyntax(0)
+augroup END
+
+call s:RefreshBufferSyntax(1)
