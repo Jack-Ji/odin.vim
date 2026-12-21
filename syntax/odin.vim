@@ -2,7 +2,7 @@ if exists("b:current_syntax")
   finish
 endif
 
-" Keywords and built-in procedures.
+" Keywords.
 syntax keyword odinAsm asm
 syntax keyword odinContext context
 syntax keyword odinUsing using
@@ -28,27 +28,12 @@ syntax keyword odinCase case
 syntax keyword odinContinue continue
 syntax keyword odinBreak break
 syntax keyword odinFallthrough fallthrough
-syntax keyword odinSizeOf size_of
-syntax keyword odinOffsetOf offset_of
-syntax keyword odinTypeInfoOf type_info_of
-syntax keyword odinTypeIdOf typeid_of
-syntax keyword odinTypeOf type_of
-syntax keyword odinAlignOf align_of
 
 " The else in a compile-time `else when` branch belongs to the preprocessor
 " conditional, rather than to an ordinary runtime `else` statement. Use matches
 " for both forms because Vim keywords take priority over later match rules.
 syntax match odinElse "\<else\>" display
 syntax match odinWhenElse "\<else\>\ze\s*when\>" display
-
-" Predeclared procedures from base/builtin. Keep the older type/query groups
-" above separate so existing colorscheme overrides remain compatible.
-syntax keyword odinBuiltin len cap swizzle
-syntax keyword odinBuiltin offset_of_selector offset_of_member offset_of_by_string
-syntax keyword odinBuiltin complex quaternion real imag jmag kmag conj
-syntax keyword odinBuiltin expand_values expand_to_tuple compress_values
-syntax keyword odinBuiltin min max abs clamp soa_zip soa_unzip
-syntax keyword odinBuiltin unreachable raw_data
 
 syntax keyword odinOrReturn or_return
 syntax keyword odinOrElse or_else
@@ -96,6 +81,20 @@ syntax region odinString start=+"""+ skip=+\\\\\|\\"+ end=+"""+ contains=odinEsc
 syntax match odinFunctionDecl "\v<\w+>(\s*::\s*(proc|asm))@="
 syntax match odinFunctionCall "\v\w+\s*(\()@="
 
+" Predeclared procedures from base/builtin. Define them as matches after
+" odinFunctionCall so direct calls win over odinFunctionCall, while selector
+" calls (x.len(), x->len()), declarations, and field/variable names do not
+" highlight as built-ins. Keep the older type/query groups separate so existing
+" colorscheme overrides remain compatible.
+syntax match odinSizeOf "\<\%(\%(\%(\_^\|[^.]\)\.\|->\)\s*\)\@<!size_of\>\ze\s*(" display
+syntax match odinOffsetOf "\<\%(\%(\%(\_^\|[^.]\)\.\|->\)\s*\)\@<!offset_of\>\ze\s*(" display
+syntax match odinTypeInfoOf "\<\%(\%(\%(\_^\|[^.]\)\.\|->\)\s*\)\@<!type_info_of\>\ze\s*(" display
+syntax match odinTypeIdOf "\<\%(\%(\%(\_^\|[^.]\)\.\|->\)\s*\)\@<!typeid_of\>\ze\s*(" display
+syntax match odinTypeOf "\<\%(\%(\%(\_^\|[^.]\)\.\|->\)\s*\)\@<!type_of\>\ze\s*(" display
+syntax match odinAlignOf "\<\%(\%(\%(\_^\|[^.]\)\.\|->\)\s*\)\@<!align_of\>\ze\s*(" display
+syntax match odinBuiltin "\<\%(\%(\%(\_^\|[^.]\)\.\|->\)\s*\)\@<!\%(len\|cap\|swizzle\|offset_of_selector\|offset_of_member\|offset_of_by_string\|complex\|quaternion\|real\|imag\|jmag\|kmag\|conj\|expand_values\|expand_to_tuple\|compress_values\|min\|max\|abs\|clamp\|soa_zip\|soa_unzip\|unreachable\|raw_data\)\>\ze\s*(" display
+syntax cluster odinBuiltinProc contains=odinSizeOf,odinOffsetOf,odinTypeInfoOf,odinTypeIdOf,odinTypeOf,odinAlignOf,odinBuiltin
+
 syntax match odinConstant "\v<[A-Z_][A-Z0-9_]*>" display
 syntax match odinCompilerConstant "\<ODIN_[A-Z0-9_]*\>" display
 syntax match odinRange "\.\." display
@@ -122,7 +121,7 @@ syntax match odinImaginary "\%(\<[0-9][0-9_]*\%(\.\%(\.\)\@![0-9_]*\)\=\%([eE][+
 " delimiters and attribute names are special; values retain their normal groups.
 syntax match odinAttribute "@\h\w*" display
 syntax match odinAttributeName "\%(\%(@(\|,\)\_s*\)\@<=\h\w*" contained display
-syntax region odinAttributeList matchgroup=odinAttribute start="@(" end=")" contains=odinAttributeName,odinString,odinRawString,odinCharacter,odinBool,odinNull,odinDataType,odinConstant,odinCompilerConstant,odinInteger,odinHex,odinDoz,odinOct,odinBin,odinHexFloat,odinFloat,odinImaginary,odinFunctionCall,odinLineComment,odinBlockComment
+syntax region odinAttributeList matchgroup=odinAttribute start="@(" end=")" contains=odinAttributeName,odinString,odinRawString,odinCharacter,odinBool,odinNull,odinDataType,odinConstant,odinCompilerConstant,odinInteger,odinHex,odinDoz,odinOct,odinBin,odinHexFloat,odinFloat,odinImaginary,odinFunctionCall,@odinBuiltinProc,odinLineComment,odinBlockComment
 
 syntax match odinAddressOf "&" display
 syntax match odinDeref "\^" display
@@ -152,7 +151,7 @@ syntax match odinAsmRegister "\%(=\s*\|\[\s*\|,\s*\|#clobber\s\+\|#preserve\s\+\
 syntax match odinAsmLabel "\%(\w\)\@<!\.\h\w*:\=" contained display
 syntax cluster odinAsmLiteral contains=odinCharacter,odinInteger,odinHex,odinDoz,odinOct,odinBin,odinHexFloat,odinFloat,odinImaginary
 syntax region odinAsmRegisterGroup contained transparent start="{" end="}" contains=odinAsmRegisterGroup,odinAsmRegister,@odinAsmLiteral,odinDataType,odinMacro,odinLineComment,odinBlockComment
-syntax region odinAsmTemplate transparent start=+\%(\<asm\_s*\)\@<=(+ end=+}\@<=+ contains=odinAsmBody,odinAsmRegister,@odinAsmLiteral,odinDataType,odinStruct,odinEnum,odinUnion,odinBitField,odinBitSet,odinMatrix,odinDynamic,odinMap,odinProc,odinIn,odinNotIn,odinBool,odinNull,odinNoinit,odinConstant,odinCompilerConstant,odinString,odinRawString,odinMacro,odinTemplate,odinAttribute,odinAttributeList,odinFunctionCall,odinDeclaration,odinDeclAssign,odinReturnOp,odinAddressOf,odinDeref,odinLineComment,odinBlockComment
+syntax region odinAsmTemplate transparent start=+\%(\<asm\_s*\)\@<=(+ end=+}\@<=+ contains=odinAsmBody,odinAsmRegister,@odinAsmLiteral,odinDataType,odinStruct,odinEnum,odinUnion,odinBitField,odinBitSet,odinMatrix,odinDynamic,odinMap,odinProc,odinIn,odinNotIn,odinBool,odinNull,odinNoinit,odinConstant,odinCompilerConstant,odinString,odinRawString,odinMacro,odinTemplate,odinAttribute,odinAttributeList,odinFunctionCall,@odinBuiltinProc,odinDeclaration,odinDeclAssign,odinReturnOp,odinAddressOf,odinDeref,odinLineComment,odinBlockComment
 syntax region odinAsmBody contained matchgroup=odinAsmDelimiter start=+{+ end=+}+ contains=@odinAsmLiteral,odinDataType,odinAsmInstruction,odinAsmRegister,odinAsmLabel,odinAsmRegisterGroup,odinMacro,odinLineComment,odinBlockComment
 
 " Multiline strings and asm templates need their opening context when Vim
